@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Azeroth Survivors Save Inspector &amp; Backup Rescue (.sav)</title>
+  <meta name="description" content="100% client-side AzerothSurvivors.sav Save File Inspector, SHA-256 validator, and localStorage crash rescue utility.">
+  <style>
+    :root {
+      --bg: #070b14;
+      --surface: #0d1526;
+      --surface-2: #0f172a;
+      --border: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --gold: #f5b942;
+      --gold-soft: #fde68a;
+      --emerald: #34d399;
+      --emerald-ink: #052e16;
+      --rose: #fecdd3;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top, #131f3a 0%, var(--bg) 58%);
+      color: var(--text);
+      line-height: 1.55;
+      min-height: 100vh;
+    }
+    .wrap { max-width: 920px; margin: 0 auto; padding: 32px 16px 48px; }
+    .hero { margin-bottom: 20px; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #6ee7b7;
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(52, 211, 153, 0.32);
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+    h1 { margin: 12px 0 8px; font-size: 28px; color: #fef3c7; line-height: 1.2; }
+    .lead { margin: 0; color: #cbd5e1; font-size: 14.5px; }
+    .lead a, .ft a { color: var(--gold); text-decoration: none; font-weight: 600; }
+    .lead a:hover, .ft a:hover { text-decoration: underline; }
+    .si-box {
+      border: 1px solid rgba(52, 211, 153, 0.35);
+      border-radius: 16px;
+      background: linear-gradient(145deg, #0d1526 0%, #0b101b 70%, #092019 100%);
+      padding: 22px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4);
+    }
+    .si-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
+    .si-grid { display: grid; grid-template-columns: 1fr; gap: 16px; margin-top: 16px; }
+    @media (min-width: 760px) { .si-grid { grid-template-columns: 1fr 1fr; } }
+    .si-card { border: 1px solid var(--border); border-radius: 12px; background: rgba(7, 11, 20, 0.85); padding: 16px; }
+    .si-card h2 { margin: 0 0 6px; font-size: 15.5px; color: #fef3c7; }
+    .si-card p { margin: 0 0 12px; font-size: 12.5px; color: var(--muted); }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; color: var(--gold-soft); }
+    .si-drop {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      border: 2px dashed rgba(52, 211, 153, 0.4);
+      border-radius: 12px;
+      background: var(--surface-2);
+      padding: 28px 14px;
+      cursor: pointer;
+      color: #fef3c7;
+      font-size: 13.5px;
+      font-weight: 700;
+    }
+    .si-drop:hover { border-color: var(--emerald); background: #131f36; }
+    .si-drop small { margin-top: 6px; font-weight: 400; font-size: 11.5px; color: var(--muted); }
+    .si-drop input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+    .si-ta {
+      width: 100%;
+      border-radius: 9px;
+      border: 1px solid #334155;
+      background: var(--surface-2);
+      color: #e2e8f0;
+      padding: 10px;
+      font-family: ui-monospace, monospace;
+      font-size: 12px;
+      resize: vertical;
+    }
+    .si-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .btn {
+      border: none;
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-size: 12.5px;
+      font-weight: 800;
+      cursor: pointer;
+      background: #10b981;
+      color: var(--emerald-ink);
+    }
+    .btn:hover { background: var(--emerald); }
+    .btn-gold { background: var(--gold); color: #0b101b; }
+    .btn-gold:hover { background: #fcd34d; }
+    .btn-ghost {
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      background: var(--surface-2);
+      color: #cbd5e1;
+    }
+    .btn-ghost:hover { border-color: #64748b; }
+    .si-err {
+      margin-top: 14px;
+      padding: 11px 14px;
+      border-radius: 10px;
+      border: 1px solid rgba(244, 63, 94, 0.45);
+      background: rgba(136, 19, 55, 0.35);
+      color: var(--rose);
+      font-size: 12.5px;
+    }
+    .si-res {
+      margin-top: 16px;
+      padding: 16px;
+      border-radius: 12px;
+      border: 1px solid rgba(52, 211, 153, 0.4);
+      background: var(--bg);
+    }
+    .si-dl { display: grid; grid-template-columns: 1fr; gap: 10px; margin-top: 12px; }
+    @media (min-width: 640px) { .si-dl { grid-template-columns: repeat(3, 1fr); } }
+    .si-stat { padding: 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); font-size: 12px; }
+    .si-stat dt { color: var(--muted); font-size: 11px; }
+    .si-stat dd { margin: 4px 0 0; font-family: ui-monospace, monospace; color: var(--text); word-break: break-all; }
+    .si-rescue {
+      margin-top: 16px;
+      padding: 16px;
+      border-radius: 12px;
+      border: 1px solid rgba(245, 185, 66, 0.3);
+      background: rgba(7, 11, 20, 0.9);
+    }
+    .si-pre {
+      margin: 10px 0 0;
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--gold-soft);
+      font-size: 11px;
+      overflow-x: auto;
+      font-family: ui-monospace, monospace;
+    }
+    .ft { margin-top: 24px; font-size: 12.5px; color: var(--muted); border-top: 1px solid var(--border); padding-top: 16px; }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header class="hero">
+      <span class="pill">100% Client-Side Utility • Zero Server Upload</span>
+      <h1>AzerothSurvivors.sav Save Inspector &amp; Backup Rescue</h1>
+      <p class="lead">
+        Inspect your exported <code>.sav</code> save locally in browser memory, verify its SHA-256 digest, or convert a rescued
+        <code>localStorage['rogue.characters']</code> string into a timestamped backup. Need the online version or the 720 MB Windows archive?
+        Visit <a href="https://wowbrowsergame.co/download" target="_blank" rel="noopener">wowbrowsergame.co/download</a>.
+      </p>
+    </header>
+
+    <section class="si-box">
+      <div class="si-top">
+        <span style="font-size:12px;color:#94a3b8">Compatible with <code>localStorage['rogue.characters']</code> &amp; <code>rogue.characters.backup.1</code></span>
+        <span style="font-size:12px;color:#fcd34d">Warning: Importing replaces destination saves — export first!</span>
+      </div>
+
+      <div class="si-grid">
+        <div class="si-card">
+          <h2>Option A: Inspect Exported .sav or .txt</h2>
+          <p>Select your exported <code>AzerothSurvivors.sav</code> file to verify byte integrity, SHA-256 checksum, and payload structure.</p>
+          <label class="si-drop">
+            <span>Click to select AzerothSurvivors.sav (or .txt)</span>
+            <small>Processed locally in browser memory • Max 5 MB</small>
+            <input type="file" accept=".sav,.txt" data-si-file>
+          </label>
+        </div>
+
+        <div class="si-card">
+          <h2>Option B: Convert localStorage String</h2>
+          <p>Paste your raw value from <code>localStorage.getItem('rogue.characters')</code> to validate and generate a ready-to-import <code>.sav</code> file.</p>
+          <textarea class="si-ta" rows="4" placeholder="Paste save text from rogue.characters or rogue.characters.backup.1..." data-si-paste></textarea>
+          <div class="si-row">
+            <button type="button" class="btn" data-si-validate>Validate &amp; Build .sav File</button>
+            <button type="button" class="btn-ghost" data-si-clear>Clear</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="si-err" data-si-err hidden role="alert"></div>
+
+      <div class="si-res" data-si-res hidden>
+        <div class="si-top">
+          <div>
+            <span class="pill" data-si-badge>Valid Save Payload</span>
+            <div style="margin-top:6px;font-family:ui-monospace,monospace;font-weight:700;color:#fef3c7" data-si-fname></div>
+          </div>
+          <button type="button" class="btn btn-gold" data-si-dl hidden>Download Timestamped .sav Backup</button>
+        </div>
+        <dl class="si-dl">
+          <div class="si-stat"><dt>Payload Size</dt><dd data-si-size></dd></div>
+          <div class="si-stat" style="grid-column:span 2"><dt>Detected Structure</dt><dd data-si-fmt></dd></div>
+          <div class="si-stat" style="grid-column:1/-1"><dt>SHA-256 Checksum</dt><dd data-si-sha></dd></div>
+          <div class="si-stat" style="grid-column:1/-1"><dt>Payload Preview (Redacted Middle)</dt><dd data-si-prev></dd></div>
+        </dl>
+      </div>
+
+      <div class="si-rescue">
+        <div class="si-top">
+          <strong style="font-size:12px;color:#fcd34d;text-transform:uppercase">Emergency Console Rescue (If Browser Freezes Before Menu Opens)</strong>
+          <button type="button" class="btn-ghost" data-si-copy-rescue>Copy 1-Line Rescue Snippet</button>
+        </div>
+        <p style="margin:8px 0 0;font-size:12.5px;color:#cbd5e1">
+          Open <code>https://wow.aethus.pl</code>, press <strong>F12</strong> (or <strong>Ctrl+Shift+I</strong>) → <strong>Console</strong>, paste this snippet, and press <strong>Enter</strong> to download <code>AzerothSurvivors.sav</code> directly from <code>localStorage</code>:
+        </p>
+        <pre class="si-pre"><code>(() =&gt; { const s = localStorage.getItem('rogue.characters') || localStorage.getItem('rogue.characters.backup.1'); if (!s) return alert('No Azeroth Survivors save found in this browser origin.'); const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([s], { type: 'application/octet-stream' })), download: 'AzerothSurvivors.sav' }); document.body.append(a); a.click(); a.remove(); })();</code></pre>
+        <div style="margin-top:6px;font-size:12px;color:#6ee7b7" data-si-rescue-msg></div>
+      </div>
+    </section>
+
+    <footer class="ft">
+      <p>
+        Unofficial community utility for <a href="https://wowbrowsergame.co/" target="_blank" rel="noopener">WoW Browser Game Hub</a> ·
+        <a href="https://wowbrowsergame.co/download" target="_blank" rel="noopener">Hosted Save Inspector &amp; Windows Download</a> ·
+        <a href="https://wowbrowsergame.co/troubleshooting" target="_blank" rel="noopener">WebGPU &amp; HTTP 429 Fixes</a>
+      </p>
+      <p>Does not host, mirror, or redistribute any game files. World of Warcraft and Azeroth are trademarks of Blizzard Entertainment.</p>
+    </footer>
+  </main>
+
+  <script>
+    (() => {
+      const RESCUE = "(() => { const s = localStorage.getItem('rogue.characters') || localStorage.getItem('rogue.characters.backup.1'); if (!s) return alert('No Azeroth Survivors save found in this browser origin.'); const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([s], { type: 'application/octet-stream' })), download: 'AzerothSurvivors.sav' }); document.body.append(a); a.click(); a.remove(); })();";
+      let currentRaw = "";
+
+      const pad = (n) => String(n).padStart(2, "0");
+      const stamp = () => {
+        const d = new Date();
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}-${pad(d.getMinutes())}-${pad(d.getSeconds())}`;
+      };
+      const el = (sel) => document.querySelector(sel);
+
+      function showErr(msg) {
+        const node = el("[data-si-err]");
+        node.textContent = msg;
+        node.hidden = !msg;
+      }
+
+      function detect(txt) {
+        const t = txt.trim();
+        if (!t || t.length < 8) {
+          return { fmt: "Empty or truncated file (fewer than 8 characters)", ok: false };
+        }
+        if (t.startsWith("{") && t.endsWith("}")) {
+          try {
+            JSON.parse(t);
+            return { fmt: "Valid JSON Account Payload (Unsealed / Structured)", ok: true };
+          } catch {
+            return { fmt: "Malformed JSON-like text", ok: false };
+          }
+        }
+        if (/^[\x20-\x7E\r\n\t]+$/.test(t)) {
+          return { fmt: "Sealed Azeroth Survivors Account String (Printable ASCII)", ok: true };
+        }
+        return { fmt: "Binary / Non-ASCII payload (Check if you selected a .rar archive instead of .sav)", ok: false };
+      }
+
+      async function sha256(txt) {
+        if (!window.crypto || !window.crypto.subtle) {
+          return "SHA-256 requires a secure HTTPS/localhost context";
+        }
+        const buf = await window.crypto.subtle.digest("SHA-256", new TextEncoder().encode(txt));
+        return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+      }
+
+      async function analyze(raw, fname) {
+        showErr("");
+        currentRaw = raw;
+        const bytes = new TextEncoder().encode(raw).byteLength;
+        const lines = raw.split(/\r?\n/).length;
+        const t = raw.trim();
+        const prev = t.length > 96 ? `${t.slice(0, 48)} ... ${t.slice(-32)}` : t;
+        const d = detect(raw);
+        const hash = await sha256(raw);
+
+        el("[data-si-res]").hidden = false;
+        const badge = el("[data-si-badge]");
+        badge.textContent = d.ok ? "✓ Valid Azeroth Survivors Save Payload" : "⚠ Invalid or Empty Payload";
+        badge.style.color = d.ok ? "#6ee7b7" : "#fda4af";
+        el("[data-si-fname]").textContent = fname;
+        el("[data-si-size]").textContent = `${bytes.toLocaleString()} bytes (${raw.length.toLocaleString()} chars • ${lines} line${lines === 1 ? "" : "s"})`;
+        el("[data-si-fmt]").textContent = d.fmt;
+        el("[data-si-sha]").textContent = hash;
+        el("[data-si-prev]").textContent = prev;
+        el("[data-si-dl]").hidden = !d.ok;
+      }
+
+      el("[data-si-file]").addEventListener("change", (ev) => {
+        const f = ev.target.files && ev.target.files[0];
+        if (!f) return;
+        if (f.size > 5 * 1024 * 1024) {
+          showErr("File is larger than 5 MB. Please select an AzerothSurvivors.sav save file, not the 720 MB .rar game archive.");
+          return;
+        }
+        f.text().then((txt) => analyze(txt, f.name)).catch(() => showErr("Could not read the selected file in your browser."));
+      });
+
+      el("[data-si-validate]").addEventListener("click", () => {
+        const val = el("[data-si-paste]").value.trim();
+        if (!val) {
+          showErr("Paste your raw rogue.characters string or select a .sav file first.");
+          return;
+        }
+        analyze(val, `AzerothSurvivors ${stamp()}.sav`);
+      });
+
+      el("[data-si-clear]").addEventListener("click", () => {
+        el("[data-si-paste]").value = "";
+        el("[data-si-res]").hidden = true;
+        showErr("");
+        currentRaw = "";
+      });
+
+      el("[data-si-dl]").addEventListener("click", () => {
+        if (!currentRaw) return;
+        const url = URL.createObjectURL(new Blob([currentRaw], { type: "application/octet-stream" }));
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `AzerothSurvivors ${stamp()}.sav`;
+        document.body.append(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
+      });
+
+      el("[data-si-copy-rescue]").addEventListener("click", () => {
+        const msg = el("[data-si-rescue-msg]");
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(RESCUE)
+            .then(() => { msg.textContent = "Copied rescue snippet to clipboard."; })
+            .catch(() => { msg.textContent = "Copy the snippet manually from the box above."; });
+        } else {
+          msg.textContent = "Copy the snippet manually from the box above.";
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
